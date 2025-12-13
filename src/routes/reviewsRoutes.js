@@ -125,11 +125,22 @@ router.delete("/:id", authMiddleware, async (req, res) => {
   try {
     const { id } = req.params;
     const userId = req.user.uid;
+    const userRole = req.user.role || "user";
 
-    const result = await pool.query(
-      `DELETE FROM reviews WHERE id = $1 AND user_id = $2 RETURNING *`,
-      [id, userId]
-    );
+    let result;
+    if (userRole === "admin") {
+      // Admin dapat menghapus review manapun
+      result = await pool.query(
+        `DELETE FROM reviews WHERE id = $1 RETURNING *`,
+        [id]
+      );
+    } else {
+      // User hanya dapat menghapus review miliknya
+      result = await pool.query(
+        `DELETE FROM reviews WHERE id = $1 AND user_id = $2 RETURNING *`,
+        [id, userId]
+      );
+    }
 
     if (result.rows.length === 0) {
       return res.status(404).json({ message: "Review tidak ditemukan" });
@@ -139,6 +150,42 @@ router.delete("/:id", authMiddleware, async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Gagal menghapus review" });
+  }
+});
+
+/**
+ * ✅ PATCH Review (edit by owner or admin)
+ */
+router.patch("/:id", authMiddleware, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { rating, review_text } = req.body;
+    const userId = req.user.uid;
+    const userRole = req.user.role || "user";
+
+    let result;
+    if (userRole === "admin") {
+      // Admin dapat mengupdate review manapun
+      result = await pool.query(
+        `UPDATE reviews SET rating = $1, review_text = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $3 RETURNING *`,
+        [rating, review_text, id]
+      );
+    } else {
+      // User hanya dapat mengupdate review miliknya
+      result = await pool.query(
+        `UPDATE reviews SET rating = $1, review_text = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $3 AND user_id = $4 RETURNING *`,
+        [rating, review_text, id, userId]
+      );
+    }
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: "Review tidak ditemukan atau tidak punya izin" });
+    }
+
+    res.json({ message: "Review berhasil diupdate", review: result.rows[0] });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Gagal mengupdate review" });
   }
 });
 
