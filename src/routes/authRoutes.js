@@ -32,4 +32,17 @@ router.post("/sync", authMiddleware, async (req, res) => {
   }
 });
 
+/**
+ * GET current authenticated user's info (uid, email, name, role)
+ */
+router.get("/me", authMiddleware, async (req, res) => {
+  try {
+    const { uid, email, name, role } = req.user;
+    res.json({ uid, email, name, role });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Gagal mengambil data user" });
+  }
+});
+
 export default router;
